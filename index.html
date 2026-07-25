@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Scientific Calculator · Phone</title>
+    <style>
+        /* ── Reset & Base ── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #12121e;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding: 10px;
+            touch-action: manipulation;
+        }
+
+        /* ── Calculator Shell ── */
+        .calculator {
+            background: #1c1c30;
+            border-radius: 28px;
+            padding: 18px 16px 22px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04);
+            transition: box-shadow 0.3s;
+        }
+
+        /* ── Display ── */
+        .display {
+            background: #111122;
+            border-radius: 16px;
+            padding: 14px 16px 12px;
+            margin-bottom: 16px;
+            min-height: 85px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.6);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .display .memory-indicator {
+            position: absolute;
+            top: 10px;
+            left: 14px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #6f7cff;
+            letter-spacing: 0.5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .display .memory-indicator.active {
+            opacity: 1;
+        }
+
+        .display .expression {
+            font-size: 0.85rem;
+            color: #8a8ab0;
+            min-height: 20px;
+            word-break: break-all;
+            line-height: 1.4;
+            text-align: right;
+            padding-bottom: 2px;
+            font-weight: 400;
+        }
+
+        .display .result {
+            font-size: 2.4rem;
+            font-weight: 600;
+            color: #f0f0ff;
+            line-height: 1.15;
+            word-break: break-all;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            transition: color 0.2s, font-size 0.2s;
+        }
+
+        .display .result.error {
+            color: #ff6b7a;
+            font-size: 1.8rem;
+        }
+        .display .result.shrink {
+            font-size: 1.6rem;
+        }
+
+        /* ── Main Button Grid ── */
+        .buttons-main {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        /* ── Extra Buttons (collapsible) ── */
+        .buttons-extra {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s ease, padding 0.35s ease, opacity 0.25s ease;
+            opacity: 0;
+            padding-top: 0;
+            margin-top: 0;
+            border-top: none;
+        }
+
+        .buttons-extra.visible {
+            max-height: 700px;
+            opacity: 1;
+            padding-top: 10px;
+            margin-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* ── Button Styles ── */
+        .btn {
+            background: rgba(50, 50, 80, 0.6);
+            border: none;
+            border-radius: 12px;
+            padding: 16px 0;
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #e4e4ff;
+            cursor: pointer;
+            transition: background 0.12s, transform 0.08s, box-shadow 0.12s;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3), 0 4px 10px rgba(0, 0, 0, 0.15);
+            user-select: none;
+            font-family: inherit;
+            letter-spacing: 0.2px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            touch-action: manipulation;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 rgba(0, 0, 0, 0.3), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn .sub {
+            font-size: 0.55rem;
+            opacity: 0.7;
+            margin-left: 2px;
+            vertical-align: super;
+        }
+
+        /* operator buttons */
+        .btn.operator {
+            background: rgba(255, 175, 40, 0.2);
+            color: #ffb74d;
+            box-shadow: 0 4px 0 rgba(180, 100, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+        .btn.operator:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 rgba(180, 100, 0, 0.2), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        /* function buttons */
+        .btn.function {
+            background: rgba(65, 65, 100, 0.5);
+            color: #b8b8e6;
+            box-shadow: 0 4px 0 rgba(30, 30, 50, 0.4), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+        .btn.function:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 rgba(30, 30, 50, 0.4), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        /* scientific buttons (in extra) */
+        .btn.scientific {
+            background: rgba(45, 45, 85, 0.5);
+            color: #b0b0e0;
+            font-size: 0.85rem;
+            box-shadow: 0 3px 0 rgba(20, 20, 40, 0.4), 0 4px 8px rgba(0, 0, 0, 0.1);
+            min-height: 42px;
+            padding: 10px 0;
+            border-radius: 10px;
+        }
+        .btn.scientific:active {
+            transform: translateY(3px);
+            box-shadow: 0 0px 0 rgba(20, 20, 40, 0.4), 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* constant buttons (in extra) */
+        .btn.constant {
+            background: rgba(30, 60, 140, 0.3);
+            color: #8ab4ff;
+            font-size: 0.75rem;
+            box-shadow: 0 3px 0 rgba(10, 30, 70, 0.3), 0 4px 8px rgba(0, 0, 0, 0.1);
+            min-height: 34px;
+            padding: 6px 0;
+            border-radius: 8px;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+        .btn.constant:active {
+            transform: translateY(3px);
+            box-shadow: 0 0px 0 rgba(10, 30, 70, 0.3), 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* equals button */
+        .btn.equals {
+            background: linear-gradient(135deg, #6f7cff, #4f5cdd);
+            color: #fff;
+            box-shadow: 0 4px 0 #2f3a9f, 0 6px 18px rgba(70, 100, 255, 0.25);
+            font-weight: 600;
+            font-size: 1.5rem;
+        }
+        .btn.equals:active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #2f3a9f, 0 6px 18px rgba(70, 100, 255, 0.25);
+        }
+
+        /* toggle more button */
+        .btn.toggle-more {
+            background: rgba(70, 70, 120, 0.3);
+            color: #9a9acf;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            box-shadow: 0 3px 0 rgba(30, 30, 60, 0.3), 0 4px 10px rgba(0, 0, 0, 0.15);
+            min-height: 42px;
+            grid-column: span 4;
+            border-radius: 12px;
+            text-transform: uppercase;
+            font-weight: 500;
+            padding: 12px 0;
+        }
+        .btn.toggle-more:active {
+            transform: translateY(3px);
+            box-shadow: 0 0px 0 rgba(30, 30, 60, 0.3), 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+        .btn.toggle-more .arrow {
+            display: inline-block;
+            transition: transform 0.3s ease;
+            margin-left: 6px;
+        }
+        .btn.toggle-more .arrow.open {
+            transform: rotate(180deg);
+        }
+
+        /* span 2 */
+        .btn.span-two {
+            grid-column: span 2;
+        }
+
+        /* ── Mobile-First Adjustments ── */
+
+        /* For very small screens, reduce gaps and font sizes */
+        @media (max-width: 380px) {
+            .calculator {
+                padding: 12px 10px 16px;
+                border-radius: 20px;
+            }
+            .btn {
+                font-size: 1rem;
+                min-height: 44px;
+                padding: 12px 0;
+                border-radius: 10px;
+            }
+            .btn.scientific {
+                font-size: 0.7rem;
+                min-height: 36px;
+                padding: 8px 0;
+                border-radius: 8px;
+            }
+            .btn.constant {
+                font-size: 0.6rem;
+                min-height: 30px;
+                padding: 4px 0;
+                border-radius: 6px;
+            }
+            .btn.equals {
+                font-size: 1.3rem;
+            }
+            .btn.toggle-more {
+                font-size: 0.7rem;
+                min-height: 36px;
+                padding: 10px 0;
+            }
+            .buttons-main {
+                gap: 6px;
+            }
+            .buttons-extra {
+                gap: 4px;
+            }
+            .display .result {
+                font-size: 2rem;
+            }
+            .display .result.error {
+                font-size: 1.4rem;
+            }
+            .display .result.shrink {
+                font-size: 1.4rem;
+            }
+            .display {
+                padding: 10px 12px 10px;
+                min-height: 70px;
+                border-radius: 12px;
+            }
+            .display .expression {
+                font-size: 0.75rem;
+                min-height: 18px;
+            }
+        }
+
+        /* For phones with notch, ensure safe area */
+        @supports (padding: max(0px)) {
+            .calculator {
+                padding-left: max(16px, env(safe-area-inset-left));
+                padding-right: max(16px, env(safe-area-inset-right));
+            }
+        }
+
+        /* ── Keyboard hint (optional, hidden on very small) ── */
+        .keyboard-hint {
+            color: rgba(255, 255, 255, 0.06);
+            font-size: 0.5rem;
+            text-align: center;
+            margin-top: 12px;
+            letter-spacing: 0.5px;
+            font-weight: 400;
+        }
+        .keyboard-hint kbd {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0 6px;
+            border-radius: 4px;
+            font-family: inherit;
+            color: rgba(255, 255, 255, 0.15);
+        }
+        @media (max-width: 400px) {
+            .keyboard-hint {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator" role="application" aria-label="Scientific Calculator">
+
+        <!-- Display -->
+        <div class="display">
+            <span class="memory-indicator" id="memoryIndicator">M</span>
+            <div class="expression" id="expression" aria-live="polite"></div>
+            <div class="result" id="result" aria-live="assertive">0</div>
+        </div>
+
+        <!-- Main Buttons -->
+        <div class="buttons-main">
+
+            <!-- Row 1 -->
+            <button class="btn function" data-action="AC">AC</button>
+            <button class="btn function" data-action="±">±</button>
+            <button class="btn function" data-action="%">%</button>
+            <button class="btn operator" data-action="÷">÷</button>
+
+            <!-- Row 2 -->
+            <button class="btn" data-value="7">7</button>
+            <button class="btn" data-value="8">8</button>
+            <button class="btn" data-value="9">9</button>
+            <button class="btn operator" data-action="×">×</button>
+
+            <!-- Row 3 -->
+            <button class="btn" data-value="4">4</button>
+            <button class="btn" data-value="5">5</button>
+            <button class="btn" data-value="6">6</button>
+            <button class="btn operator" data-action="−">−</button>
+
+            <!-- Row 4 -->
+            <button class="btn" data-value="1">1</button>
+            <button class="btn" data-value="2">2</button>
+            <button class="btn" data-value="3">3</button>
+            <button class="btn operator" data-action="+">+</button>
+
+            <!-- Row 5 -->
+            <button class="btn span-two" data-value="0">0</button>
+            <button class="btn" data-value=".">.</button>
+            <button class="btn equals" data-action="=">=</button>
+
+            <!-- Toggle More -->
+            <button class="btn toggle-more" id="toggleMore">
+                <span id="toggleLabel">More</span>
+                <span class="arrow" id="arrowIcon">▾</span>
+            </button>
+        </div>
+
+        <!-- Extra Buttons (hidden by default) -->
+        <div class="buttons-extra" id="extraPanel">
+
+            <!-- Memory -->
+            <button class="btn function" data-action="MC">MC</button>
+            <button class="btn function" data-action="MR">MR</button>
+            <button class="btn function" data-action="M+">M+</button>
+            <button class="btn function" data-action="M−">M−</button>
+
+            <!-- Scientific -->
+            <button class="btn scientific" data-action="sin">sin</button>
+            <button class="btn scientific" data-action="cos">cos</button>
+            <button class="btn scientific" data-action="tan">tan</button>
+            <button class="btn scientific" data-action="log">log</button>
+            <button class="btn scientific" data-action="ln">ln</button>
+            <button class="btn scientific" data-action="√">√</button>
+            <button class="btn scientific" data-action="x²">x²</button>
+            <button class="btn scientific" data-action="x³">x³</button>
+            <button class="btn scientific" data-action="xⁿ">xⁿ</button>
+            <button class="btn scientific" data-action="1/x">1/x</button>
+            <button class="btn scientific" data-action="x!">x!</button>
+            <button class="btn function" data-action="(">(</button>
+            <button class="btn function" data-action=")">)</button>
+            <button class="btn function" data-action="⌫">⌫</button>
+
+            <!-- Constants (first row) -->
+            <button class="btn constant" data-constant="π">π</button>
+            <button class="btn constant" data-constant="e">e</button>
+            <button class="btn constant" data-constant="c">c</button>
+            <button class="btn constant" data-constant="G">G</button>
+            <button class="btn constant" data-constant="h">h</button>
+            <button class="btn constant" data-constant="ħ">ħ</button>
+            <button class="btn constant" data-constant="R">R</button>
+            <button class="btn constant" data-constant="k">k</button>
+
+            <!-- More constants -->
+            <button class="btn constant" data-constant="m_e">mₑ</button>
+            <button class="btn constant" data-constant="m_p">mₚ</button>
+            <button class="btn constant" data-constant="e_charge">e⁻</button>
+            <button class="btn constant" data-constant="N_A">Nₐ</button>
+            <button class="btn constant" data-constant="σ">σ</button>
+            <button class="btn constant" data-constant="ε₀">ε₀</button>
+        </div>
+
+        <div class="keyboard-hint">
+            ⌨️ <kbd>0-9</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> <kbd>⌫</kbd>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ── DOM refs ──
+            const expressionEl = document.getElementById('expression');
+            const resultEl = document.getElementById('result');
+            const memoryIndicator = document.getElementById('memoryIndicator');
+            const extraPanel = document.getElementById('extraPanel');
+            const toggleBtn = document.getElementById('toggleMore');
+            const toggleLabel = document.getElementById('toggleLabel');
+            const arrowIcon = document.getElementById('arrowIcon');
+
+            // ── State ──
+            let currentInput = '0';
+            let expression = '';
+            let memory = 0;
+            let hasMemory = false;
+            let justEvaluated = false;
+            let pendingOperator = null;
+            let pendingValue = null;
+            let isRadians = false; // degrees by default
+            let extraVisible = false;
+
+            // ── Constants ──
+            const CONSTANTS = {
+                'π': Math.PI,
+                'e': Math.E,
+                'c': 299792458,
+                'G': 6.67430e-11,
+                'h': 6.62607015e-34,
+                'ħ': 1.054571817e-34,
+                'R': 8.314462618,
+                'k': 1.380649e-23,
+                'm_e': 9.1093837e-31,
+                'm_p': 1.67262192e-27,
+                'e_charge': 1.602176634e-19,
+                'N_A': 6.02214076e23,
+                'σ': 5.670374419e-8,
+                'ε₀': 8.8541878128e-12,
+            };
+
+            // ── Helpers ──
+            function formatNumber(num) {
+                if (!isFinite(num) || isNaN(num)) return 'Error';
+                const str = String(num);
+                if (str.includes('e')) return str;
+                if (Number.isInteger(num) && Math.abs(num) < 1e15) {
+                    return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+                }
+                const parts = str.split('.');
+                if (parts.length === 2 && parts[1].length > 10) {
+                    return num.toLocaleString('en-US', { maximumFractionDigits: 10 });
+                }
+                return str;
+            }
+
+            function updateDisplay() {
+                let expr = expression;
+                if (pendingOperator && pendingValue !== null) {
+                    expr = `${formatNumber(pendingValue)} ${pendingOperator} `;
+                }
+                expressionEl.textContent = expr;
+
+                let displayValue = currentInput;
+                if (displayValue === 'Infinity' || displayValue === '-Infinity' || displayValue === 'NaN' || displayValue ===
+                    'Error') {
+                    resultEl.textContent = 'Error';
+                    resultEl.className = 'result error';
+                    return;
+                }
+                resultEl.className = 'result';
+                const num = parseFloat(displayValue);
+                if (!isNaN(num) && isFinite(num)) {
+                    const formatted = formatNumber(num);
+                    resultEl.textContent = formatted;
+                    if (formatted.length > 12) resultEl.classList.add('shrink');
+                    else resultEl.classList.remove('shrink');
+                } else {
+                    resultEl.textContent = displayValue;
+                    resultEl.classList.remove('shrink');
+                }
+                memoryIndicator.classList.toggle('active', hasMemory);
+            }
+
+            function resetCalculator() {
+                currentInput = '0';
+                expression = '';
+                pendingOperator = null;
+                pendingValue = null;
+                justEvaluated = false;
+                updateDisplay();
+            }
+
+            function compute(a, b, op) {
+                switch (op) {
+                    case '+':
+                        return a + b;
+                    case '−':
+                        return a - b;
+                    case '×':
+                        return a * b;
+                    case '÷':
+                        return b === 0 ? Infinity : a / b;
+                    default:
+                        return b;
+                }
+            }
+
+            function applyUnary(action, value) {
+                const num = parseFloat(value);
+                if (isNaN(num)) return 'Error';
+                switch (action) {
+                    case 'sin':
+                        return isRadians ? Math.sin(num) : Math.sin(num * Math.PI / 180);
+                    case 'cos':
+                        return isRadians ? Math.cos(num) : Math.cos(num * Math.PI / 180);
+                    case 'tan':
+                        return isRadians ? Math.tan(num) : Math.tan(num * Math.PI / 180);
+                    case 'log':
+                        return Math.log10(num);
+                    case 'ln':
+                        return Math.log(num);
+                    case '√':
+                        return Math.sqrt(num);
+                    case 'x²':
+                        return num * num;
+                    case 'x³':
+                        return num * num * num;
+                    case '1/x':
+                        return num === 0 ? Infinity : 1 / num;
+                    case 'x!':
+                        return factorial(Math.round(num));
+                    case '±':
+                        return -num;
+                    default:
+                        return num;
+                }
+            }
+
+            function factorial(n) {
+                if (n < 0) return NaN;
+                if (n === 0 || n === 1) return 1;
+                if (n > 170) return Infinity;
+                let result = 1;
+                for (let i = 2; i <= n; i++) result *= i;
+                return result;
+            }
+
+            // ── Main actions ──
+            function handleDigit(digit) {
+                if (justEvaluated) {
+                    currentInput = '0';
+                    expression = '';
+                    pendingOperator = null;
+                    pendingValue = null;
+                    justEvaluated = false;
+                }
+                if (currentInput === '0' && digit !== '.') {
+                    currentInput = digit;
+                } else {
+                    if (currentInput.replace('-', '').replace('.', '').length >= 16) return;
+                    currentInput += digit;
+                }
+                updateDisplay();
+            }
+
+            function handleDecimal() {
+                if (justEvaluated) {
+                    currentInput = '0.';
+                    expression = '';
+                    pendingOperator = null;
+                    pendingValue = null;
+                    justEvaluated = false;
+                    updateDisplay();
+                    return;
+                }
+                if (!currentInput.includes('.')) {
+                    currentInput += '.';
+                }
+                updateDisplay();
+            }
+
+            function handleOperator(op) {
+                const currentNum = parseFloat(currentInput);
+                if (isNaN(currentNum)) return;
+
+                if (pendingOperator && pendingValue !== null && !justEvaluated) {
+                    const result = compute(pendingValue, currentNum, pendingOperator);
+                    if (!isFinite(result) || isNaN(result)) {
+                        currentInput = 'Error';
+                        pendingOperator = null;
+                        pendingValue = null;
+                        updateDisplay();
+                        return;
+                    }
+                    currentInput = String(result);
+                }
+
+                pendingValue = parseFloat(currentInput);
+                pendingOperator = op;
+                justEvaluated = false;
+                updateDisplay();
+            }
+
+            function handleEquals() {
+                const currentNum = parseFloat(currentInput);
+                if (isNaN(currentNum)) return;
+
+                if (pendingOperator && pendingValue !== null) {
+                    const result = compute(pendingValue, currentNum, pendingOperator);
+                    if (!isFinite(result) || isNaN(result)) {
+                        currentInput = 'Error';
+                        pendingOperator = null;
+                        pendingValue = null;
+                        updateDisplay();
+                        return;
+                    }
+                    expression = `${formatNumber(pendingValue)} ${pendingOperator} ${formatNumber(currentNum)} =`;
+                    currentInput = String(result);
+                    pendingOperator = null;
+                    pendingValue = null;
+                    justEvaluated = true;
+                    updateDisplay();
+                } else {
+                    justEvaluated = true;
+                    updateDisplay();
+                }
+            }
+
+            function handleUnary(action) {
+                if (justEvaluated) {
+                    const num = parseFloat(currentInput);
+                    if (!isNaN(num) && isFinite(num)) {
+                        const result = applyUnary(action, currentInput);
+                        if (result === 'Error' || !isFinite(result) || isNaN(result)) {
+                            currentInput = 'Error';
+                        } else {
+                            currentInput = String(result);
+                        }
+                        justEvaluated = false;
+                        updateDisplay();
+                    }
+                    return;
+                }
+
+                const num = parseFloat(currentInput);
+                if (isNaN(num)) return;
+                const result = applyUnary(action, currentInput);
+                if (result === 'Error' || !isFinite(result) || isNaN(result)) {
+                    currentInput = 'Error';
+                } else {
+                    currentInput = String(result);
+                }
+                updateDisplay();
+            }
+
+            function handleConstant(name) {
+                const value = CONSTANTS[name];
+                if (value === undefined) return;
+                if (justEvaluated) {
+                    currentInput = '0';
+                    expression = '';
+                    pendingOperator = null;
+                    pendingValue = null;
+                    justEvaluated = false;
+                }
+                if (currentInput === '0' && !currentInput.includes('.')) {
+                    currentInput = String(value);
+                } else {
+                    const currentNum = parseFloat(currentInput);
+                    if (!isNaN(currentNum) && isFinite(currentNum)) {
+                        currentInput = String(currentNum * value);
+                    } else {
+                        currentInput = String(value);
+                    }
+                }
+                updateDisplay();
+            }
+
+            function handleParenthesis(type) {
+                if (type === '(') {
+                    if (justEvaluated) {
+                        currentInput = '0';
+                        expression = '';
+                        pendingOperator = null;
+                        pendingValue = null;
+                        justEvaluated = false;
+                    }
+                    if (expression.length > 0 && !'+-×÷'.includes(expression.slice(-1))) {
+                        expression += '×';
+                    }
+                    expression += '(';
+                    currentInput = '0';
+                    updateDisplay();
+                } else {
+                    let openCount = 0,
+                        closeCount = 0;
+                    for (let i = 0; i < expression.length; i++) {
+                        if (expression[i] === '(') openCount++;
+                        if (expression[i] === ')') closeCount++;
+                    }
+                    if (openCount > closeCount) {
+                        expression += ')';
+                        try {
+                            let fullExpr = expression + currentInput;
+                            let sanitized = fullExpr
+                                .replace(/×/g, '*')
+                                .replace(/÷/g, '/')
+                                .replace(/−/g, '-')
+                                .replace(/π/g, `(${Math.PI})`)
+                                .replace(/e(?![xp])/g, `(${Math.E})`);
+                            const result = Function(`"use strict"; return (${sanitized})`)();
+                            if (isFinite(result) && !isNaN(result)) {
+                                currentInput = String(result);
+                                expression = '';
+                                pendingOperator = null;
+                                pendingValue = null;
+                                justEvaluated = true;
+                            }
+                        } catch (e) { /* ignore */ }
+                        updateDisplay();
+                        return;
+                    }
+                    expression += ')';
+                    updateDisplay();
+                }
+            }
+
+            function handleBackspace() {
+                if (justEvaluated) {
+                    resetCalculator();
+                    return;
+                }
+                if (currentInput.length > 1) {
+                    currentInput = currentInput.slice(0, -1);
+                } else {
+                    currentInput = '0';
+                }
+                updateDisplay();
+            }
+
+            function toggleSign() {
+                if (justEvaluated) {
+                    const num = parseFloat(currentInput);
+                    if (!isNaN(num) && isFinite(num)) {
+                        currentInput = String(-num);
+                        justEvaluated = false;
+                        updateDisplay();
+                    }
+                    return;
+                }
+                if (currentInput !== '0') {
+                    if (currentInput.startsWith('-')) {
+                        currentInput = currentInput.slice(1);
+                    } else {
+                        currentInput = '-' + currentInput;
+                    }
+                    updateDisplay();
+                }
+            }
+
+            function handlePercent() {
+                const num = parseFloat(currentInput);
+                if (!isNaN(num) && isFinite(num)) {
+                    currentInput = String(num / 100);
+                    updateDisplay();
+                }
+            }
+
+            // ── Memory ──
+            function memoryClear() { memory = 0;
+                hasMemory = false;
+                updateDisplay(); }
+
+            function memoryRecall() {
+                if (hasMemory) {
+                    if (justEvaluated) {
+                        currentInput = '0';
+                        expression = '';
+                        pendingOperator = null;
+                        pendingValue = null;
+                        justEvaluated = false;
+                    }
+                    currentInput = String(memory);
+                    updateDisplay();
+                }
+            }
+
+            function memoryAdd() {
+                const num = parseFloat(currentInput);
+                if (!isNaN(num) && isFinite(num)) { memory += num;
+                    hasMemory = true;
+                    updateDisplay(); }
+            }
+
+            function memorySubtract() {
+                const num = parseFloat(currentInput);
+                if (!isNaN(num) && isFinite(num)) { memory -= num;
+                    hasMemory = true;
+                    updateDisplay(); }
+            }
+
+            // ── Toggle extra panel ──
+            function toggleExtra() {
+                extraVisible = !extraVisible;
+                extraPanel.classList.toggle('visible', extraVisible);
+                toggleLabel.textContent = extraVisible ? 'Less' : 'More';
+                arrowIcon.classList.toggle('open', extraVisible);
+            }
+
+            // ── Keyboard support ──
+            function handleKeydown(e) {
+                const key = e.key;
+                if (key >= '0' && key <= '9') {
+                    e.preventDefault();
+                    handleDigit(key);
+                    return;
+                }
+                switch (key) {
+                    case '.':
+                        e.preventDefault();
+                        handleDecimal();
+                        break;
+                    case '+':
+                        e.preventDefault();
+                        handleOperator('+');
+                        break;
+                    case '-':
+                        e.preventDefault();
+                        handleOperator('−');
+                        break;
+                    case '*':
+                        e.preventDefault();
+                        handleOperator('×');
+                        break;
+                    case '/':
+                        e.preventDefault();
+                        handleOperator('÷');
+                        break;
+                    case 'Enter':
+                    case '=':
+                        e.preventDefault();
+                        handleEquals();
+                        break;
+                    case 'Backspace':
+                        e.preventDefault();
+                        handleBackspace();
+                        break;
+                    case 'Escape':
+                        e.preventDefault();
+                        resetCalculator();
+                        break;
+                    case '(':
+                        e.preventDefault();
+                        handleParenthesis('(');
+                        break;
+                    case ')':
+                        e.preventDefault();
+                        handleParenthesis(')');
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            // ── Event binding ──
+            document.querySelectorAll('.btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault(); // prevent double-tap zoom on mobile
+                    const value = btn.dataset.value;
+                    const action = btn.dataset.action;
+                    const constant = btn.dataset.constant;
+
+                    if (value !== undefined) {
+                        if (value === '.') { handleDecimal(); return; }
+                        handleDigit(value);
+                        return;
+                    }
+
+                    if (constant !== undefined) {
+                        handleConstant(constant);
+                        return;
+                    }
+
+                    if (action) {
+                        switch (action) {
+                            case 'AC':
+                                resetCalculator();
+                                break;
+                            case '±':
+                                toggleSign();
+                                break;
+                            case '%':
+                                handlePercent();
+                                break;
+                            case '=':
+                                handleEquals();
+                                break;
+                            case '+':
+                            case '−':
+                            case '×':
+                            case '÷':
+                                handleOperator(action);
+                                break;
+                            case 'sin':
+                            case 'cos':
+                            case 'tan':
+                            case 'log':
+                            case 'ln':
+                            case '√':
+                            case 'x²':
+                            case 'x³':
+                            case '1/x':
+                            case 'x!':
+                                handleUnary(action);
+                                break;
+                            case 'xⁿ': {
+                                const exp = prompt('Enter exponent:', '2');
+                                if (exp !== null) {
+                                    const num = parseFloat(currentInput);
+                                    const exponent = parseFloat(exp);
+                                    if (!isNaN(num) && !isNaN(exponent) && isFinite(num) && isFinite(exponent)) {
+                                        const result = Math.pow(num, exponent);
+                                        if (isFinite(result) && !isNaN(result)) {
+                                            if (justEvaluated) {
+                                                currentInput = String(result);
+                                                justEvaluated = false;
+                                            } else {
+                                                currentInput = String(result);
+                                            }
+                                            updateDisplay();
+                                        }
+                                    }
+                                }
+                                break;
+                            }
+                            case '(':
+                            case ')':
+                                handleParenthesis(action);
+                                break;
+                            case '⌫':
+                                handleBackspace();
+                                break;
+                            case 'MC':
+                                memoryClear();
+                                break;
+                            case 'MR':
+                                memoryRecall();
+                                break;
+                            case 'M+':
+                                memoryAdd();
+                                break;
+                            case 'M−':
+                                memorySubtract();
+                                break;
+                            default:
+                                break;
+                        }
+                        return;
+                    }
+                });
+            });
+
+            // Toggle extra
+            toggleBtn.addEventListener('click', toggleExtra);
+
+            // Keyboard
+            document.addEventListener('keydown', handleKeydown);
+
+            // ── Init ──
+            resetCalculator();
+
+        })();
+    </script>
+
+</body>
+</html>
